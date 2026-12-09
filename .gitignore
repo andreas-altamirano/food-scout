@@ -1,0 +1,8 @@
+# real financial data stays out of git
+*.csv
+!sample/*.csv
+visit_log*.csv
+statements/
+__pycache__/
+.pytest_cache/
+.DS_Store
