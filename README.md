@@ -22,6 +22,16 @@ python3 -m pytest -q tests
 
 Python 3 standard library only. Nothing to install to run it.
 
+## Share mode: hand an agent the minimum
+
+Statements are sensitive. Run the script on your own computer, then give the cloud agent only a privacy-safe file:
+
+```bash
+python3 scripts/parse_statements.py my_statement.csv --out visit_log.csv --share share.csv
+```
+
+`share.csv` contains only: place, type, number of visits, first month, last month. **No amounts, no exact dates, no raw bank text, and no unclear or delivery rows.** Keep `visit_log.csv` on your machine, and give agents `share.csv`. Even this file reveals habits in aggregate, so look at it before you send it.
+
 ## Use it with an AI agent
 
 | Where | How |
@@ -44,6 +54,7 @@ Statements are sensitive. Run this on your own machine or in a chat you trust. T
 
 ## Roadmap ideas
 
+- Use [amnesiac](https://github.com/andreas-altamirano/amnesiac) to classify the unclear merchants with a local model, one record at a time
 - Import saved places from Google Maps / Apple Maps exports
 - Per-bank format presets
 - MCP server so any agent can query the visit log directly
