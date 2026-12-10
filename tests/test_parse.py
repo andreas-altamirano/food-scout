@@ -45,3 +45,18 @@ def test_merge_existing_has_no_duplicates():
         n1 = len(open(out).read().splitlines())
         ps.main([SAMPLE, "--out", out, "--existing", out])
         assert len(open(out).read().splitlines()) == n1
+
+
+def test_share_file_is_minimal():
+    with tempfile.TemporaryDirectory() as t:
+        out, share = os.path.join(t, "log.csv"), os.path.join(t, "share.csv")
+        ps.main([SAMPLE, "--out", out, "--share", share])
+        text = open(share).read()
+        rows = list(csv.DictReader(open(share, newline="")))
+        assert list(rows[0].keys()) == ["place", "type", "visits", "first_month", "last_month"]
+        assert {r["place"] for r in rows} >= {"Blue Bottle Coffee", "Joe's Crab Shack"}
+        # nothing that could identify spend or raw bank text
+        for banned in ["$", "6.50", "72.10", "SQ *", "TST*", "#12", "04512", "Marlowe", "Thai House", "2026-11-0"]:
+            assert banned not in text, banned
+        blue = [r for r in rows if r["place"] == "Blue Bottle Coffee"][0]
+        assert blue["visits"] == "3" and blue["first_month"] == "2026-11"

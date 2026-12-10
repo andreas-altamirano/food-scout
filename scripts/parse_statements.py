@@ -230,12 +230,33 @@ def load_existing(path):
     return out
 
 
+SHARE_FIELDS = ["place", "type", "visits", "first_month", "last_month"]
+
+
+def write_share(path, by_place):
+    """Write the minimal file that is safe to hand to a cloud agent.
+
+    Deliberately contains NO amounts, NO exact dates, NO raw bank descriptions, and
+    skips unclear and delivery rows (they can hide things you didn't mean to share).
+    """
+    rows = sorted(by_place.items(), key=lambda x: (-len(x[1]["days"]), x[0].lower()))
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(SHARE_FIELDS)
+        for name, p in rows:
+            w.writerow([name, p["type"], len(p["days"]), p["first"][:7], p["last"][:7]])
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("statements", nargs="+", help="one or more statement CSV files")
     ap.add_argument("--out", default="visit_log.csv")
     ap.add_argument("--existing", help="earlier visit_log.csv to merge into (no duplicate rows)")
     ap.add_argument("--min-year", type=int, help="ignore charges before this year")
+    ap.add_argument("--share", metavar="PATH",
+                    help="also write a privacy-safe file for sharing with a cloud agent: "
+                         "place, type, visits, first/last month. No amounts, no raw bank text, "
+                         "no unclear or delivery rows.")
     args = ap.parse_args(argv)
 
     log = load_existing(args.existing) if args.existing else []
@@ -272,7 +293,7 @@ def main(argv=None):
         w.writerows(log)
 
     # ---- summary ----
-    by_place = defaultdict(lambda: {"days": set(), "spend": 0.0, "type": "", "last": ""})
+    by_place = defaultdict(lambda: {"days": set(), "spend": 0.0, "type": "", "first": "", "last": ""})
     for r in log:
         if r["type"] in ("unclear", "delivery"):
             continue
@@ -281,6 +302,7 @@ def main(argv=None):
         p["spend"] += float(r["amount"])
         p["type"] = r["type"]
         p["last"] = max(p["last"], r["date"])
+        p["first"] = min(p["first"], r["date"]) if p["first"] else r["date"]
     print(f"\nWrote {len(log)} rows to {args.out}")
     print(f"Skipped: {skipped.get('grocery', 0)} grocery/pharmacy/big-box, {skipped.get('skip', 0)} payments/fees")
     for label, kinds in (("CAFES & BAKERIES", ("cafe", "bakery")),
@@ -290,6 +312,9 @@ def main(argv=None):
                      key=lambda x: (-len(x[1]["days"]), -x[1]["spend"]))[:10]
         for n, p in top:
             print(f"  {len(p['days']):>3}x  ${p['spend']:>8.2f}  {n}  (last {p['last']})")
+    if args.share:
+        write_share(args.share, by_place)
+        print(f"\nShare-safe file written to {args.share} (places, types, visit counts, months only)")
     unclear = sorted({r["place"] for r in log if r["type"] == "unclear"})
     if unclear:
         print(f"\nNeed your eyes ({len(unclear)} unclear merchants; check which are food):")
